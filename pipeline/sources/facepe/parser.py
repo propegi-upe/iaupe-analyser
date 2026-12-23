@@ -38,28 +38,32 @@ def extract_title(item) -> str:
     """
     Extrai o titulo exibido no bloco do edital.
 
-    Na pagina da FACEPE, o titulo fica dentro de uma tag h5 em cada div.edital.
+    Na pagina da FACEPE, cada edital e um div.card-edital-grupo e o titulo fica
+    em h4.titulo-pai (ex.: "40/2026 - Edital Facepe N 40/2026 ...").
     """
-    heading = item.find("h5")
+    heading = item.select_one("h4.titulo-pai")
     if heading is None:
         return ""
     return heading.get_text(" ", strip=True)
 
 
+def extract_publication_text(item) -> str:
+    """
+    Texto da data de publicacao do edital principal ("Publicado em: 23 de dezembro de 2026").
+
+    Le so o `span.data-pub` do cabecalho: os anexos do mesmo card (errata, resultado)
+    ficam em outro container e tem datas proprias que nao devem ser confundidas.
+    """
+    span = item.select_one("div.header-edital-pai span.data-pub")
+    return span.get_text(" ", strip=True) if span is not None else ""
+
+
 def extract_primary_pdf_url(item) -> str:
     """
-    Extrai a URL do PDF principal do bloco de edital.
-
-    Primeiro tenta usar o link do titulo, que normalmente aponta para o documento principal.
-    Se nao encontrar, usa o botao de download como fallback.
+    Extrai a URL do PDF principal do bloco de edital: o botao "Baixar" do cabecalho
+    (a.btn-download-principal). Os anexos ficam em outro container e nao entram.
     """
-    heading_link = item.select_one("h5 a[href]")
-    if heading_link is not None:
-        href = str(heading_link.get("href") or "").split("#", 1)[0].strip()
-        if href.lower().endswith(".pdf"):
-            return href
-
-    button = item.select_one("a.avia-button[href]")
+    button = item.select_one("a.btn-download-principal[href]")
     if button is None:
         return ""
 
@@ -75,12 +79,12 @@ def parse_calls(html: str, target_year: int) -> list[FacepeCall]:
     calls: list[FacepeCall] = []
     seen: set[str] = set()
 
-    for position, item in enumerate(soup.select("div.edital.clearfix")):
+    for position, item in enumerate(soup.select("div.card-edital-grupo")):
         title = extract_title(item)
         if not is_primary_edital(title):
             continue
 
-        publication_date = parse_publication_date(item.get_text(" ", strip=True))
+        publication_date = parse_publication_date(extract_publication_text(item))
         if publication_date is None or publication_date.year != target_year:
             continue
 
