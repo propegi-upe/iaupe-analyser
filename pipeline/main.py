@@ -5,6 +5,7 @@ import sys
 from db.interessados import add_interessado, list_interessados, remove_interessado
 from orchestration.deadline_reminder_runner import run_deadline_reminders
 from orchestration.docente_notification_service import DEFAULT_MAX_EMAILS, DEFAULT_MAX_POR_DOCENTE
+from orchestration.manual_ingest import ingest_single
 from orchestration.new_edital_notify_runner import run_new_edital_notifications
 from orchestration.pipeline_runner import run_pipeline
 from orchestration.settings import parse_limit
@@ -80,6 +81,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="URL do PDF do edital (usado com --add-interessado/--remove-interessado/--list-interessados)",
     )
     parser.add_argument(
+        "--ingest-url",
+        metavar="URL_PDF",
+        help=(
+            "Processa e grava UM edital avulso (usa --source como fonte). "
+            "Nao envia e-mails"
+        ),
+    )
+    parser.add_argument(
+        "--from-file",
+        metavar="CAMINHO_PDF",
+        help="Com --ingest-url: le o texto de um PDF local em vez de baixar da URL",
+    )
+    parser.add_argument(
         "--email",
         metavar="EMAIL",
         help="E-mail da pessoa (usado com --add-interessado/--remove-interessado)",
@@ -143,6 +157,9 @@ if __name__ == "__main__":
                 print(f"Interessados em {args.url} ({len(emails)}):")
                 for email in emails:
                     print(f"- {email}")
+        elif args.ingest_url:
+            # edital avulso: nao passa pela coleta da fonte
+            ingest_single(args.ingest_url, args.source, from_file=args.from_file)
         elif args.notify_editais:
             # varredura avulsa; no dia a dia a propria pipeline ja notifica ao
             # salvar cada edital novo (ver orchestration/pipeline_runner.py).

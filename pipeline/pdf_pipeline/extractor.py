@@ -123,6 +123,16 @@ def extract_text_from_pdf_url(url_pdf: str, max_pages: int | None = None) -> str
             print(f"Recurso nao eh PDF e nao foi possivel extrair texto HTML: {url_pdf}")
         return html_text
 
+    return extract_text_from_pdf_bytes(content, url_pdf, max_pages)
+
+
+def extract_text_from_pdf_bytes(content: bytes, label: str, max_pages: int | None = None) -> str:
+    """
+    Extrai texto de um PDF ja carregado em memoria (pdfplumber, com OCR de reserva).
+
+    `label` so identifica o documento nas mensagens de log (URL ou caminho).
+    Serve tanto para PDFs baixados por URL quanto para arquivos locais.
+    """
     texto = ""
 
     try:
@@ -133,7 +143,7 @@ def extract_text_from_pdf_url(url_pdf: str, max_pages: int | None = None) -> str
                     break
                 texto += (pagina.extract_text() or "") + "\n"
     except Exception as exc:
-        print(f"Falha ao extrair PDF {url_pdf}: {exc}")
+        print(f"Falha ao extrair PDF {label}: {exc}")
         return ""
 
     texto = texto.strip()
@@ -142,5 +152,5 @@ def extract_text_from_pdf_url(url_pdf: str, max_pages: int | None = None) -> str
 
     # pdfplumber nao achou nenhum caractere: PDF sem camada de texto real
     # (scan/foto, ou paginas "impressas" como vetor). Tenta OCR como ultimo recurso.
-    print(f"Texto vazio via extracao direta, tentando OCR: {url_pdf}")
+    print(f"Texto vazio via extracao direta, tentando OCR: {label}")
     return ocr_pdf_bytes(content, max_pages if max_pages is not None else OCR_MAX_PAGES_DEFAULT)
